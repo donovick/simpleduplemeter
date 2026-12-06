@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simple vs. Compound Meter Explorer</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface-hover: #334155;
+    --border: #334155;
+    --text: #f8fafc;
+    --text-muted: #94a3b8;
+    --simple-accent: #38bdf8;
+    --simple-glow: rgba(56, 189, 248, 0.35);
+    --compound-accent: #f472b6;
+    --compound-glow: rgba(244, 114, 182, 0.35);
+    --sub-active: #fbbf24;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding: 24px 16px 48px;
+  }
+
+  .container {
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+
+  header h1 {
+    font-size: 1.85rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: 6px;
+  }
+
+  header p {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+
+  /* Interactive Player Card */
+  .player-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 32px;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+  }
+
+  .player-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+
+  .active-meter-info {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .time-sig-badge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 68px;
+    border-radius: 10px;
+    font-size: 1.65rem;
+    font-weight: 800;
+    line-height: 1.05;
+    background: #0f172a;
+    border: 2px solid var(--simple-accent);
+    color: var(--simple-accent);
+  }
+
+  .time-sig-badge.compound {
+    border-color: var(--compound-accent);
+    color: var(--compound-accent);
+  }
+
+  .time-sig-badge span:first-child {
+    border-bottom: 2px solid currentColor;
+    padding-bottom: 2px;
+    width: 65%;
+    text-align: center;
+  }
+
+  .meter-details h2 {
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  .meter-details p {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .tempo-control {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #0f172a;
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+
+  .tempo-control label {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  .tempo-control input[type="range"] {
+    width: 110px;
+    accent-color: var(--simple-accent);
+    cursor: pointer;
+  }
+
+  .tempo-val {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    font-size: 0.9rem;
+    min-width: 64px;
+    text-align: right;
+  }
+
+  .btn {
+    border: none;
+    border-radius: 10px;
+    padding: 10px 20px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.1s, background-color 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn:active {
+    transform: scale(0.97);
+  }
+
+  .btn-play {
+    background: #10b981;
+    color: #064e3b;
+  }
+
+  .btn-play:hover {
+    background: #34d399;
+  }
+
+  .btn-play.playing {
+    background: #ef4444;
+    color: #ffffff;
+  }
+
+  .btn-play.playing:hover {
+    background: #f87171;
+  }
+
+  .btn-toggle {
+    background: #0f172a;
+    color: var(--text);
+    border: 1px solid var(--border);
+    font-size: 0.85rem;
+    padding: 8px 14px;
+  }
+
+  .btn-toggle.active {
+    border-color: var(--sub-active);
+    color: var(--sub-active);
+  }
+
+  /* Visualizer Stage */
+  .visualizer-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    padding: 12px 0;
+  }
+
+  .beats-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 20px;
+    width: 100%;
+  }
+
+  .beat-group {
+    background: #0f172a;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 150px;
+    flex: 1;
+    max-width: 220px;
+    transition: border-color 0.1s, box-shadow 0.1s, transform 0.1s;
+  }
+
+  .beat-group.active-simple {
+    border-color: var(--simple-accent);
+    box-shadow: 0 0 20px var(--simple-glow);
+    transform: translateY(-2px);
+  }
+
+  .beat-group.active-compound {
+    border-color: var(--compound-accent);
+    box-shadow: 0 0 20px var(--compound-glow);
+    transform: translateY(-2px);
+  }
+
+  .main-pulse {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 3px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.35rem;
+    font-weight: 800;
+    margin-bottom: 8px;
+    transition: transform 0.08s ease-out, background-color 0.08s, border-color 0.08s;
+  }
+
+  .beat-group.active-simple .main-pulse {
+    background: var(--simple-accent);
+    border-color: #ffffff;
+    color: #0f172a;
+    transform: scale(1.14);
+  }
+
+  .beat-group.active-compound .main-pulse {
+    background: var(--compound-accent);
+    border-color: #ffffff;
+    color: #0f172a;
+    transform: scale(1.14);
+  }
+
+  .beat-unit-label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-bottom: 14px;
+    font-weight: 600;
+  }
+
+  .subdivisions {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .sub-pill {
+    flex: 1;
+    text-align: center;
+    padding: 6px 4px;
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    transition: all 0.06s;
+  }
+
+  .sub-pill.lit {
+    background: var(--sub-active);
+    color: #0f172a;
+    border-color: #ffffff;
+    transform: scale(1.06);
+  }
+
+  /* Comparison Chart Table */
+  .chart-section h3 {
+    font-size: 1.2rem;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .chart-section h3 span {
+    font-size: 0.85rem;
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  th, td {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+
+  th {
+    background: #0f172a;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+  }
+
+  th.simple-col {
+    color: var(--simple-accent);
+  }
+
+  th.compound-col {
+    color: var(--compound-accent);
+  }
+
+  .row-label {
+    font-weight: 700;
+    font-size: 1rem;
+  }
+
+  .row-sub {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 400;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .sig-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .sig-chip {
+    background: #0f172a;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .sig-chip:hover {
+    background: var(--surface-hover);
+  }
+
+  .sig-chip.simple.selected {
+    background: var(--simple-accent);
+    color: #0f172a;
+    border-color: var(--simple-accent);
+  }
+
+  .sig-chip.compound.selected {
+    background: var(--compound-accent);
+    color: #0f172a;
+    border-color: var(--compound-accent);
+  }
+
+  .cell-desc {
+    font-size: 0.83rem;
+    color: var(--text-muted);
+  }
+
+  /* Rules Footer */
+  .rules-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    margin-top: 24px;
+  }
+
+  .rule-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  .rule-box h4 {
+    font-size: 0.95rem;
+    margin-bottom: 6px;
+    color: var(--text);
+  }
+
+  .rule-box p {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>Simple &amp; Compound Meter Explorer</h1>
+    <p>Click any time signature in the chart below to visualize and hear its beat grouping and subdivision.</p>
+  </header>
+
+  <!-- Interactive Visualizer & Audio Engine -->
+  <section class="player-card">
+    <div class="player-header">
+      <div class="active-meter-info">
+        <div class="time-sig-badge" id="badge">
+          <span id="badgeTop">4</span>
+          <span id="badgeBottom">4</span>
+        </div>
+        <div class="meter-details">
+          <h2 id="meterTitle">4/4 — Simple Quadruple</h2>
+          <p id="meterSubtitle">4 quarter-note beats per measure • Each beat divides into 2 eighth notes</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="tempo-control">
+          <label for="bpmSlider">Beat Tempo</label>
+          <input type="range" id="bpmSlider" min="40" max="160" value="84">
+          <span class="tempo-val" id="bpmDisplay">84 BPM</span>
+        </div>
+        <button class="btn btn-toggle active" id="subAudioBtn" title="Toggle subdivision clicks">Subdivisions: ON</button>
+        <button class="btn btn-play" id="playBtn">▶ Start</button>
+      </div>
+    </div>
+
+    <div class="visualizer-stage">
+      <div class="beats-row" id="beatsContainer"></div>
+    </div>
+  </section>
+
+  <!-- Interactive Reference Chart -->
+  <section class="chart-section">
+    <h3>
+      Meter Classification Chart
+      <span>Select a time signature to load it into the player</span>
+    </h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 22%;">Beat Classification</th>
+            <th class="simple-col" style="width: 39%;">Simple Meter (Divides by 2)</th>
+            <th class="compound-col" style="width: 39%;">Compound Meter (Divides by 3)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <div class="row-label">Duple</div>
+              <span class="row-sub">2 main beats per measure<br>(Strong – Weak)</span>
+            </td>
+            <td>
+              <div class="sig-buttons">
+                <button class="sig-chip simple" data-sig="2/4">2/4</button>
+                <button class="sig-chip simple" data-sig="2/2">2/2</button>
+                <button class="sig-chip simple" data-sig="2/8">2/8</button>
+              </div>
+              <div class="cell-desc">2 undotted beats (quarter, half, or eighth). Counted: <strong>1 &amp; 2 &amp;</strong></div>
+            </td>
+            <td>
+              <div class="sig-buttons">
+                <button class="sig-chip compound" data-sig="6/8">6/8</button>
+                <button class="sig-chip compound" data-sig="6/4">6/4</button>
+                <button class="sig-chip compound" data-sig="6/16">6/16</button>
+              </div>
+              <div class="cell-desc">2 dotted beats (dotted quarter, half, or eighth). Counted: <strong>1 la li 2 la li</strong></div>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <div class="row-label">Triple</div>
+              <span class="row-sub">3 main beats per measure<br>(Strong – Weak – Weak)</span>
+            </td>
+            <td>
+              <div class="sig-buttons">
+                <button class="sig-chip simple" data-sig="3/4">3/4</button>
+                <button class="sig-chip simple" data-sig="3/2">3/2</button>
+                <button class="sig-chip simple" data-sig="3/8">3/8</button>
+              </div>
+              <div class="cell-desc">3 undotted beats (quarter, half, or eighth). Counted: <strong>1 &amp; 2 &amp; 3 &amp;</strong></div>
+            </td>
+            <td>
+              <div class="sig-buttons">
+                <button class="sig-chip compound" data-sig="9/8">9/8</button>
+                <button class="sig-chip compound" data-sig="9/4">9/4</button>
+                <button class="sig-chip compound" data-sig="9/16">9/16</button>
+              </div>
+              <div class="cell-desc">3 dotted beats (dotted quarter, half, or eighth). Counted: <strong>1 la li 2 la li 3 la li</strong></div>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <div class="row-label">Quadruple</div>
+              <span class="row-sub">4 main beats per measure<br>(Strong – Weak – Medium – Weak)</span>
+            </td>
+            <td>
+              <div class="sig-buttons">
+                <button class="sig-chip simple selected" data-sig="4/4">4/4</button>
+                <button class="sig-chip simple" data-sig="4/2">4/2</button>
+                <button class="sig-chip simple" data-sig="4/8">4/8</button>
+              </div>
+              <div class="cell-desc">4 undotted beats (quarter, half, or eighth). Counted: <strong>1 &amp; 2 &amp; 3 &amp; 4 &amp;</strong></div>
+            </td>
+            <td>
+              <div class="sig-buttons">
+                <button class="sig-chip compound" data-sig="12/8">12/8</button>
+                <button class="sig-chip compound" data-sig="12/4">12/4</button>
+                <button class="sig-chip compound" data-sig="12/16">12/16</button>
+              </div>
+              <div class="cell-desc">4 dotted beats (dotted quarter, half, or eighth). Counted: <strong>1 la li 2 la li 3 la li 4 la li</strong></div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Quick Theory Reference -->
+  <section class="rules-grid">
+    <div class="rule-box">
+      <h4>How to Read Simple Time Signatures</h4>
+      <p>Top numbers are <strong>2, 3, or 4</strong>. The top number directly tells you the number of main beats per measure, and the bottom number tells you which undotted note gets one beat.</p>
+    </div>
+    <div class="rule-box">
+      <h4>How to Read Compound Time Signatures</h4>
+      <p>Top numbers are <strong>6, 9, or 12</strong>. Divide the top number by <strong>3</strong> to find the number of main beats per measure. Each beat equals a dotted note made of three bottom-number notes.</p>
+    </div>
+  </section>
+</div>
+
+<script>
+  const METERS = {
+    "2/4":  { top: 2,  bottom: 4,  type: "simple",   classif: "Duple",     beats: 2, subs: 2, unit: "Quarter Note (♩)",        subNote: "Eighth notes" },
+    "2/2":  { top: 2,  bottom: 2,  type: "simple",   classif: "Duple",     beats: 2, subs: 2, unit: "Half Note (𝅗𝅥)",           subNote: "Quarter notes" },
+    "2/8":  { top: 2,  bottom: 8,  type: "simple",   classif: "Duple",     beats: 2, subs: 2, unit: "Eighth Note (♪)",         subNote: "16th notes" },
+    "3/4":  { top: 3,  bottom: 4,  type: "simple",   classif: "Triple",    beats: 3, subs: 2, unit: "Quarter Note (♩)",        subNote: "Eighth notes" },
+    "3/2":  { top: 3,  bottom: 2,  type: "simple",   classif: "Triple",    beats: 3, subs: 2, unit: "Half Note (𝅗𝅥)",           subNote: "Quarter notes" },
+    "3/8":  { top: 3,  bottom: 8,  type: "simple",   classif: "Triple",    beats: 3, subs: 2, unit: "Eighth Note (♪)",         subNote: "16th notes" },
+    "4/4":  { top: 4,  bottom: 4,  type: "simple",   classif: "Quadruple", beats: 4, subs: 2, unit: "Quarter Note (♩)",        subNote: "Eighth notes" },
+    "4/2":  { top: 4,  bottom: 2,  type: "simple",   classif: "Quadruple", beats: 4, subs: 2, unit: "Half Note (𝅗𝅥)",           subNote: "Quarter notes" },
+    "4/8":  { top: 4,  bottom: 8,  type: "simple",   classif: "Quadruple", beats: 4, subs: 2, unit: "Eighth Note (♪)",         subNote: "16th notes" },
+    "6/8":  { top: 6,  bottom: 8,  type: "compound", classif: "Duple",     beats: 2, subs: 3, unit: "Dotted Quarter (♩.)",     subNote: "Eighth notes" },
+    "6/4":  { top: 6,  bottom: 4,  type: "compound", classif: "Duple",     beats: 2, subs: 3, unit: "Dotted Half (𝅗𝅥.)",        subNote: "Quarter notes" },
+    "6/16": { top: 6,  bottom: 16, type: "compound", classif: "Duple",     beats: 2, subs: 3, unit: "Dotted Eighth (♪.)",      subNote: "16th notes" },
+    "9/8":  { top: 9,  bottom: 8,  type: "compound", classif: "Triple",    beats: 3, subs: 3, unit: "Dotted Quarter (♩.)",     subNote: "Eighth notes" },
+    "9/4":  { top: 9,  bottom: 4,  type: "compound", classif: "Triple",    beats: 3, subs: 3, unit: "Dotted Half (𝅗𝅥.)",        subNote: "Quarter notes" },
+    "9/16": { top: 9,  bottom: 16, type: "compound", classif: "Triple",    beats: 3, subs: 3, unit: "Dotted Eighth (♪.)",      subNote: "16th notes" },
+    "12/8": { top: 12, bottom: 8,  type: "compound", classif: "Quadruple", beats: 4, subs: 3, unit: "Dotted Quarter (♩.)",     subNote: "Eighth notes" },
+    "12/4": { top: 12, bottom: 4,  type: "compound", classif: "Quadruple", beats: 4, subs: 3, unit: "Dotted Half (𝅗𝅥.)",        subNote: "Quarter notes" },
+    "12/16":{ top: 12, bottom: 16, type: "compound", classif: "Quadruple", beats: 4, subs: 3, unit: "Dotted Eighth (♪.)",      subNote: "16th notes" }
+  };
+
+  let currentSig = "4/4";
+  let isPlaying = false;
+  let playSubdivisions = true;
+  let bpm = 84;
+  let stepIndex = 0;
+  let timerId = null;
+  let audioCtx = null;
+
+  const badge = document.getElementById("badge");
+  const badgeTop = document.getElementById("badgeTop");
+  const badgeBottom = document.getElementById("badgeBottom");
+  const meterTitle = document.getElementById("meterTitle");
+  const meterSubtitle = document.getElementById("meterSubtitle");
+  const beatsContainer = document.getElementById("beatsContainer");
+  const playBtn = document.getElementById("playBtn");
+  const subAudioBtn = document.getElementById("subAudioBtn");
+  const bpmSlider = document.getElementById("bpmSlider");
+  const bpmDisplay = document.getElementById("bpmDisplay");
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+  }
+
+  function playClick(isDownbeat, isMainBeat) {
+    if (!isMainBeat && !playSubdivisions) return;
+    initAudio();
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const now = audioCtx.currentTime;
+
+    if (isDownbeat) {
+      osc.frequency.setValueAtTime(980, now);
+      gain.gain.setValueAtTime(0.45, now);
+    } else if (isMainBeat) {
+      osc.frequency.setValueAtTime(720, now);
+      gain.gain.setValueAtTime(0.32, now);
+    } else {
+      osc.frequency.setValueAtTime(480, now);
+      gain.gain.setValueAtTime(0.14, now);
+    }
+
+    osc.type = "triangle";
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.075);
+  }
+
+  function renderVisualizer() {
+    const m = METERS[currentSig];
+    badgeTop.textContent = m.top;
+    badgeBottom.textContent = m.bottom;
+    badge.className = "time-sig-badge " + (m.type === "compound" ? "compound" : "");
+
+    const typeLabel = m.type.charAt(0).toUpperCase() + m.type.slice(1);
+    meterTitle.textContent = `${currentSig} — ${typeLabel} ${m.classif}`;
+    meterSubtitle.textContent = `${m.beats} ${m.unit.toLowerCase()} beats per measure • Each beat divides into ${m.subs} ${m.subNote.toLowerCase()}`;
+
+    beatsContainer.innerHTML = "";
+    const subLabels = m.subs === 2 ? ["1", "&"] : ["1", "la", "li"];
+
+    for (let b = 0; b < m.beats; b++) {
+      const group = document.createElement("div");
+      group.className = "beat-group";
+      group.id = `beat-group-${b}`;
+
+      const pulse = document.createElement("div");
+      pulse.className = "main-pulse";
+      pulse.textContent = b + 1;
+
+      const unitLbl = document.createElement("div");
+      unitLbl.className = "beat-unit-label";
+      unitLbl.textContent = m.unit;
+
+      const subRow = document.createElement("div");
+      subRow.className = "subdivisions";
+
+      for (let s = 0; s < m.subs; s++) {
+        const pill = document.createElement("div");
+        pill.className = "sub-pill";
+        pill.id = `sub-${b}-${s}`;
+        pill.textContent = s === 0 ? (b + 1) : subLabels[s];
+        subRow.appendChild(pill);
+      }
+
+      group.appendChild(pulse);
+      group.appendChild(unitLbl);
+      group.appendChild(subRow);
+      beatsContainer.appendChild(group);
+    }
+  }
+
+  function clearHighlights() {
+    document.querySelectorAll(".beat-group").forEach(el => {
+      el.classList.remove("active-simple", "active-compound");
+    });
+    document.querySelectorAll(".sub-pill").forEach(el => {
+      el.classList.remove("lit");
+    });
+  }
+
+  function tick() {
+    const m = METERS[currentSig];
+    const totalSteps = m.beats * m.subs;
+    const currentBeat = Math.floor(stepIndex / m.subs);
+    const currentSub = stepIndex % m.subs;
+
+    clearHighlights();
+
+    const activeGroup = document.getElementById(`beat-group-${currentBeat}`);
+    const activeSub = document.getElementById(`sub-${currentBeat}-${currentSub}`);
+
+    if (activeGroup) {
+      activeGroup.classList.add(m.type === "simple" ? "active-simple" : "active-compound");
+    }
+    if (activeSub) {
+      activeSub.classList.add("lit");
+    }
+
+    playClick(stepIndex === 0, currentSub === 0);
+
+    stepIndex = (stepIndex + 1) % totalSteps;
+  }
+
+  function startPlayback() {
+    initAudio();
+    isPlaying = true;
+    stepIndex = 0;
+    playBtn.textContent = "■ Stop";
+    playBtn.classList.add("playing");
+
+    const m = METERS[currentSig];
+    const subIntervalMs = (60 / bpm / m.subs) * 1000;
+
+    tick();
+    timerId = setInterval(tick, subIntervalMs);
+  }
+
+  function stopPlayback() {
+    isPlaying = false;
+    clearInterval(timerId);
+    timerId = null;
+    playBtn.textContent = "▶ Start";
+    playBtn.classList.remove("playing");
+    clearHighlights();
+  }
+
+  function restartIfPlaying() {
+    if (isPlaying) {
+      stopPlayback();
+      startPlayback();
+    }
+  }
+
+  playBtn.addEventListener("click", () => {
+    if (isPlaying) {
+      stopPlayback();
+    } else {
+      startPlayback();
+    }
+  });
+
+  subAudioBtn.addEventListener("click", () => {
+    playSubdivisions = !playSubdivisions;
+    subAudioBtn.textContent = `Subdivisions: ${playSubdivisions ? "ON" : "OFF"}`;
+    subAudioBtn.classList.toggle("active", playSubdivisions);
+  });
+
+  bpmSlider.addEventListener("input", (e) => {
+    bpm = parseInt(e.target.value, 10);
+    bpmDisplay.textContent = `${bpm} BPM`;
+    restartIfPlaying();
+  });
+
+  document.querySelectorAll(".sig-chip").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".sig-chip").forEach(b => b.classList.remove("selected"));
+      btn.classList.add("selected");
+      currentSig = btn.dataset.sig;
+      renderVisualizer();
+      restartIfPlaying();
+    });
+  });
+
+  // Initial render
+  renderVisualizer();
+</script>
+
+</body>
+</html>
